@@ -182,8 +182,8 @@ Users (role=OPERATOR) ──< OperatorActions
 | 필드 명 (Field Name) | 데이터 타입 (Django Field Type) | 제약 조건 (Constraints)                     | 설명 (Description)      |
 | ----------------- | -------------------------- | --------------------------------------- | --------------------- |
 | id                | AutoField                  | PK                                      | 사용자 고유 ID (자동 증가)     |
-| username          | CharField                  | Unique, Max Length: 150                 | 사용자 이름 (로그인 ID)       |
-| email             | EmailField                 | Unique, Null Allowed: True              | 사용자 이메일               |
+| username          | CharField                  | Max Length: 150                 | 사용자 이름        |
+| email             | EmailField                 | Unique, Null Allowed: False              | 사용자 이메일 (로그인 ID)              |
 | password          | CharField                  | Max Length: 128                         | 해시된 비밀번호              |
 | phone_number      | CharField                  | Unique, Max Length: 20                  | 전화번호                  |
 | user_type         | CharField                  | Choices: ('consumer', 'owner', 'operator') | 사용자 유형 (소비자, 점주, 운영자) |
@@ -191,6 +191,7 @@ Users (role=OPERATOR) ──< OperatorActions
 | created_at        | DateTimeField              | auto_now_add=True                       | 계정 생성 일시              |
 | updated_at        | DateTimeField              | auto_now=True                           | 계정 정보 마지막 수정 일시       |
 
+* email을 로그인 식별자로 사용.
 * admin은 Django 슈퍼유저(superuser) 용도로만 사용
 * 운영자는 user_type='operator'로만 구분
 ---
@@ -273,7 +274,6 @@ Users (role=OPERATOR) ──< OperatorActions
 
     ```json
     {
-      "username": "honggildong",
       "email": "hong@test.com",
       "password": "pass1234"
     }
@@ -283,7 +283,6 @@ Users (role=OPERATOR) ──< OperatorActions
     ```json
     {
       "id": 1,
-      "username": "honggildong",
       "email": "hong@test.com"
     }
     ```
@@ -297,7 +296,7 @@ Users (role=OPERATOR) ──< OperatorActions
 
     ```json
     {
-      "username": "honggildong",
+      "email": "hong@test.com",
       "password": "pass1234"
     }
     ```
@@ -787,11 +786,11 @@ API 요청 형식은 `application/json`으로 제한하며, 성공/실패 여부
 ## 8. OpenAPI 3.0 명세서
 * 주요 엔드포인트 그룹:
 
-  * `/auth/*` (회원가입/로그인/리프레시)
+  * `/auth/*` (회원가입/로그인/리프레시) — **로그인은 email + password 사용**
   * `/stores`, `/stores/{id}`, `/stores/{id}/menus` (공용 조회)
   * `/cart`, `/cart/items*` (장바구니 CRUD)
   * `/orders`, `/orders/{id}`, `/orders/{id}/cancel` (주문)
   * `/payments*` (결제 모의)
-  * `/reviews`, `/stores/{id}/reviews` (리뷰)
-  * `/owner/stores` (점주 등록 요청), `/operator/stores/{id}/approve|suspend` (운영자 승인/중지)
+  * `/owner/stores` (점주 등록 요청)
+  * `/operator/stores/{id}/approve | /operator/stores/{id}/suspend` (운영자 승인/중지)
 
