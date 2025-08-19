@@ -117,10 +117,8 @@ MVP는 "Minimum Viable Product"의 약자로, 제품이나 서비스를 시장�
 <h2>4. 데이터베이스 설계 (Database Design) </h2>
 
 ### 4.1 ERD (Entity-Relationship Diagram)
-
-<img width="1748" height="784" alt="image" src="https://github.com/user-attachments/assets/eb5ec59a-167a-4aed-bccf-2c87fd0932d7" />
-https://dbdiagram.io/d
-
+<img width="1690" height="1222" alt="image" src="https://github.com/user-attachments/assets/2feae88d-ec58-4781-897d-d80efa635a3b" />
+[dbdiagram](https://dbdiagram.io/d)
 * **주요 엔티티**
 
   * **User**: 시스템 사용자 계정(소비자/점주/운영자)
@@ -133,7 +131,7 @@ https://dbdiagram.io/d
   * **MenuGroup**, **MenuItem**: 메뉴 그룹/메뉴 아이템
   * **OptionGroup**, **Option**: 메뉴 옵션 그룹/옵션 (※ 기존 MenuOption/Value를 통일)
   * **Order**, **OrderItem**, **OrderItemOption**: 주문/주문항목/주문 시 선택 옵션
-  * **Payment**: 결제 
+  * **Payment**: 결제
   * **OperatorAction**: 운영자 활동(감사 로그)
   * *(운영자 계정은 별도 테이블이 아니라* **User.user_type=operator** *로 구분)*
 
@@ -145,9 +143,7 @@ https://dbdiagram.io/d
   * **Store 1\:N MenuGroup**, **MenuGroup 1\:N MenuItem**
   * **MenuItem N\:M OptionGroup** (매핑 테이블로 연결), **OptionGroup 1\:N Option**
   * **User 1\:N Order**, **Store 1\:N Order**, **Order 1\:N OrderItem**, **OrderItem 1\:N OrderItemOption**
-  * **Order 1\:N Payment**, **Payment 1\:N Refund** *(업무정책에 따라 1:1도 가능)*
-  * **Coupon 1\:N UserCoupon**
-  * **Store 1\:N Review**, **User 1\:N Review**, **Review 1\:N ReviewImage**
+  * **Order 1\:N Payment**
   * **User(OPERATOR) 1\:N OperatorAction**
 
 ---
@@ -165,19 +161,17 @@ Users (role) ──< Addresses
    │             │
    │             └── (store_id)  ───────────────────────────────┐
    │                                                            │
-   ├─< Orders >──< OrderItems >──< OrderItemOptions             │
-   │     │  ▲                                                   │
-   │     │  └─< Payments >──< Refunds                           │
-   │     └────── (store_id)                                     │
-   │                                                            │
-   └─< Reviews >──< ReviewImages                                │
-                (store_id, user_id)                             │
+   └─< Orders >──< OrderItems >──< OrderItemOptions             │
+         │  ▲                                                   │
+         │  └─< Payments                                        │
+         └────── (store_id)                                     │
 
 Stores ──< MenuGroups ──< MenuItems ──< (MenuItem–OptionGroup Map) >── OptionGroups ──< Options
                   ▲
                   └──────────────────────────────────────────────────────────────────────┘
 
 Users (role=OPERATOR) ──< OperatorActions
+
 ```
 
 ### 4.2 테이블 상세 (초안)
@@ -260,38 +254,77 @@ Users (role=OPERATOR) ──< OperatorActions
 |  order    | ForeignKey(Order) | on\_delete=CASCADE, indexed                                        | 대상 주문                                        |
 | amount      | DecimalField      | Max Digits: 10, Decimal Places: 0                                  | 결제 금액                                        |
 |  method   | CharField         | Max Length: 50                                                     | 결제 수단(예: `credit_card`, `virtual_account` 등) |
-|  status   | CharField         | Choices: (`INITIATED`,`AUTHORIZED`,`CAPTURED`,`FAILED`,`REFUNDED`) | 결제 상태                                        |
+|  status   | CharField         | Choices: (`INITIATED`,`AUTHORIZED`,`CAPTURED`,`FAILED`) | 결제 상태                                        |
 | created\_at | DateTimeField     | auto\_now\_add=True                                                | 생성 일시                                        |
 
+#### 참고. dbdiagram
+Table users {
+  id int [pk, increment]
+  username varchar [unique, not null]
+  email varchar [unique]
+  password varchar
+  phone_number varchar [unique]
+  user_type varchar
+  is_active boolean
+  created_at timestamp
+  updated_at timestamp
+}
 
-#### 4.2.7 `Refund Model`
+Table stores {
+  id int [pk, increment]
+  owner_id int [ref: > users.id]
+  name varchar
+  description text
+  phone_number varchar
+  address varchar
+  status varchar
+  created_at timestamp
+  updated_at timestamp
+}
 
-| 필드 명        | 타입                  | 제약                                                       | 설명       |
-| ----------- | ------------------- | -------------------------------------------------------- | -------- |
-| id          | AutoField           | PK                                                       | 환불 고유 ID |
-|  payment  | ForeignKey(Payment) | on\_delete=CASCADE, indexed                              | 대상 결제    |
-| amount      | DecimalField        | Max Digits: 10, Decimal Places: 0                        | 환불 금액    |
-|  reason   | CharField           | Max Length: 255, Null Allowed: True                      | 환불 사유    |
-|  status   | CharField           | Choices: (`REQUESTED`,`APPROVED`,`REJECTED`,`COMPLETED`) | 환불 상태    |
-| created\_at | DateTimeField       | auto\_now\_add=True                                      | 생성 일시    |
+Table menu_items {
+  id int [pk, increment]
+  store_id int [ref: > stores.id]
+  name varchar
+  description text
+  price int
+  is_available boolean
+  created_at timestamp
+  updated_at timestamp
+}
 
-#### 4.2.8 `Review Model`
+Table orders {
+  id int [pk, increment]
+  user_id int [ref: > users.id]
+  store_id int [ref: > stores.id]
+  total_price int
+  delivery_address varchar
+  order_status varchar
+  payment_method varchar
+  requested_at timestamp
+  accepted_at timestamp
+  completed_at timestamp
+}
 
-| 필드 명 | 타입 | 제약 | 설명 |
-|---|---|---|---|
-| id | AutoField | PK | 리뷰 ID |
-|  user | ForeignKey(User) | on\_delete=CASCADE | 작성자 |
-|  store | ForeignKey(Store) | on\_delete=CASCADE | 대상 가게 |
-|  rating | IntegerField | Min:1, Max:5 | 평점 |
-| comment | TextField | Null Allowed: True | 코멘트 |
-| created\_at | DateTimeField | auto\_now\_add=True | 생성 일시 |
+Table order_items {
+  id int [pk, increment]
+  order_id int [ref: > orders.id]
+  menu_id int [ref: > menu_items.id]
+  menu_name varchar
+  quantity int
+  price_at_order int
+  options_selected json
+}
 
-#### 4.2.9 `ReviewImage Model`
-| 필드 명 | 타입 | 제약 | 설명 |
-|---|---|---|---|
-| id | AutoField | PK | 리뷰 이미지 ID |
-|  review | ForeignKey(Review) | on\_delete=CASCADE | 대상 리뷰 |
-|  image\_url | CharField | Max Length: 2048 | 이미지 URL |\| created\_at | DateTimeField | auto\_now\_add=True | 생성 일시 |
+Table payments {
+  id int [pk, increment]
+  order_id int [ref: > orders.id]
+  amount int
+  method varchar
+  status varchar
+  created_at timestamp
+}
+
 
 <hr>
 <h2>5. API 명세 (API Specification)</h2>
@@ -633,7 +666,6 @@ Users (role=OPERATOR) ──< OperatorActions
     ```
   * 상태 코드: 200, 404
 
-모의 결제 과정에서는 `INITIATED` → `AUTHORIZED` → `CAPTURED`로 진행되며, 필요 시 `REFUNDED` 또는 `FAILED` 상태로 전이될 수 있습니다.
 
 ### 5.6 리뷰 작성/조회
 
@@ -775,7 +807,6 @@ API 요청 형식은 `application/json`으로 제한하며, 성공/실패 여부
 ```
 [*] → INITIATED → AUTHORIZED → CAPTURED → [*]
                 ↘ FAILED
-                ↘ REFUNDED
 ```
 
 **전이 규칙:**
@@ -784,7 +815,6 @@ API 요청 형식은 `application/json`으로 제한하며, 성공/실패 여부
 * `AUTHORIZED`: 결제 수단 인증 성공 (카드 승인, 계좌 확인 등)
 * `CAPTURED`: 결제 금액이 실제로 청구 완료된 상태
 * `FAILED`: 결제 인증 실패 (잔액 부족, 한도 초과 등)
-* `REFUNDED`: 결제 완료 이후 환불 처리된 상태
 
 ---
 
