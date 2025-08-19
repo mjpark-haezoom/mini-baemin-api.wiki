@@ -94,20 +94,20 @@ MVP는 "Minimum Viable Product"의 약자로, 제품이나 서비스를 시장�
 ```mermaid
 flowchart LR
     subgraph Clients
-      C1[Consumer Web/App]
-      C2[Owner Console]
-      C3[Operator Console]
+      C1["Consumer Web/App"]
+      C2["Owner Console"]
+      C3["Operator Console"]
     end
 
-    C1 --> N[Nginx (Reverse Proxy)]
+    C1 --> N["Nginx (Reverse Proxy)"]
     C2 --> N
     C3 --> N
 
-    N --> G[Gunicorn (WSGI)]
-    G --> D[Django + DRF\napps: accounts, stores, menus, carts, orders, payments]
+    N --> G["Gunicorn (WSGI)"]
+    G --> D["Django + DRF<br/>apps: accounts, stores, menus, carts, orders, payments"]
     D <---> P[(PostgreSQL)]
 
-    subgraph Runtime (Docker Compose)
+    subgraph Runtime_Docker_Compose["Runtime (Docker Compose)"]
       N
       G
       D
@@ -119,6 +119,7 @@ flowchart LR
     C2 -.->|/api/v1/owner/*| D
     C3 -.->|/api/v1/operator/*| D
 ```
+
 
 **비고**
 
