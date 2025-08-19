@@ -118,6 +118,9 @@ MVP는 "Minimum Viable Product"의 약자로, 제품이나 서비스를 시장�
 
 ### 4.1 ERD (Entity-Relationship Diagram)
 
+<img width="1748" height="784" alt="image" src="https://github.com/user-attachments/assets/eb5ec59a-167a-4aed-bccf-2c87fd0932d7" />
+https://dbdiagram.io/d
+
 * **주요 엔티티**
 
   * **User**: 시스템 사용자 계정(소비자/점주/운영자)
