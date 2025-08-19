@@ -29,6 +29,8 @@
 <hr>
 <h2>2. 개발 일정 (4~5주)</h2>
 
+[WBS](https://docs.google.com/spreadsheets/d/1NQDqVVMFwRQRnnZnMqbSx3VYkABrH0dIUL92jvxTT04/edit?usp=sharing)
+
 주차 | 목표 | 세부 작업
 -- | -- | --
 1주차 | 프로젝트 환경 세팅 | Django, Docker, PostgreSQL 세팅, GitHub Repo 생성, 기본 User 모델 구현
