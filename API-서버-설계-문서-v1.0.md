@@ -130,9 +130,7 @@ MVP는 "Minimum Viable Product"의 약자로, 제품이나 서비스를 시장�
   * **MenuGroup**, **MenuItem**: 메뉴 그룹/메뉴 아이템
   * **OptionGroup**, **Option**: 메뉴 옵션 그룹/옵션 (※ 기존 MenuOption/Value를 통일)
   * **Order**, **OrderItem**, **OrderItemOption**: 주문/주문항목/주문 시 선택 옵션
-  * **Payment**, **Refund**: 결제 및 환불
-  * **Coupon**, **UserCoupon**: 쿠폰 및 사용자 보유/사용 상태
-  * **Review**, **ReviewImage**: 리뷰 및 리뷰 이미지
+  * **Payment**: 결제 
   * **OperatorAction**: 운영자 활동(감사 로그)
   * *(운영자 계정은 별도 테이블이 아니라* **User.user_type=operator** *로 구분)*
 
