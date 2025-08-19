@@ -166,6 +166,8 @@ flowchart LR
 
 <img width="1264" height="564" alt="image" src="https://github.com/user-attachments/assets/c3eccecb-6bd6-4eb4-a2bc-f81e2bd9eba7" />
 
+[*dbdiagram.io*](https://dbdiagram.io/d)
+
 * **주요 엔티티**
 
   * **User**: 시스템 사용자 계정(소비자/점주/운영자)
