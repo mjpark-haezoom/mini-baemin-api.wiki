@@ -29,14 +29,14 @@
 <hr>
 <h2>2. 개발 일정 (4~5주)</h2>
 
-[WBS](https://docs.google.com/spreadsheets/d/1NQDqVVMFwRQRnnZnMqbSx3VYkABrH0dIUL92jvxTT04/edit?usp=sharing)
+[*WBS*](https://docs.google.com/spreadsheets/d/1NQDqVVMFwRQRnnZnMqbSx3VYkABrH0dIUL92jvxTT04/edit?usp=sharing)
 
 주차 | 목표 | 세부 작업
 -- | -- | --
 1주차 | 프로젝트 환경 세팅 | Django, Docker, PostgreSQL 세팅, GitHub Repo 생성, 기본 User 모델 구현
 2주차 | 회원/인증 & 기본 API | 회원가입/로그인(JWT), 점주/운영자 권한 구분, ERD 설계 완료
 3주차 | 가게/메뉴/장바구니 | 가게 CRUD (운영자 승인), 메뉴 조회/관리, 장바구니 API 구현
-4주차 | 주문/결제/리뷰 | 주문 생성 → 상태 변경 API, 결제 Mock API, 리뷰 작성
+4주차 | 주문/결제 | 주문 생성 → 상태 변경 API, 결제 Mock API
 5주차 | 문서화 & QA | OpenAPI 문서화(Swagger), 상태 다이어그램, 버그 수정, 최종 점검
 
 
@@ -61,7 +61,6 @@ MVP는 "Minimum Viable Product"의 약자로, 제품이나 서비스를 시장�
     * **메뉴 목록 및 상세 조회**: 특정 가게의 메뉴 목록과 각 메뉴의 상세 정보, 선택 가능한 옵션 정보 제공  
     * **장바구니 기능**: 선택한 메뉴를 장바구니에 담고, 수량을 변경하거나 삭제하는 기능 포함.
     * **주문 생성 및 조회**: 장바구니에 담긴 메뉴를 기반으로 주문 생성, 사용자의 주문 내역을 조회하는 기능 제공.  
-    * **리뷰 작성 및 조회**: 주문한 메뉴에 대한 리뷰 작성, 가게 또는 메뉴별 리뷰 조회.
     * **찜 기능**: 관심 있는 가게를 찜 목록에 추가하고 조회하는 기능. 
 
 * 점주 API (사장님):
@@ -75,15 +74,19 @@ MVP는 "Minimum Viable Product"의 약자로, 제품이나 서비스를 시장�
     * **사용자/가게 목록 조회**: 시스템에 등록된 모든 사용자 및 가게 정보 조회.
     * **주문 목록 조회**: 시스템 전체의 주문 내역 및 현재 상태 모니터링.
     * **사용자/가게 활성화/비활성화**: 사용자 및 가게 계정의 활성화/비활성화 상태 관리.
-    * **카테고리/쿠폰 관리**: 가게 카테고리 및 쿠폰 정보를 등록, 관리.
 
 ### 3.1 대상 사용자 및 시스템 역할
-* **일반 소비자**: 음식 주문, 장바구니 관리, 주문 내역 확인, 리뷰 작성.
+* **일반 소비자**: 음식 주문, 장바구니 관리, 주문 내역 확인.
 * **점주 (사장님)**: 가게 정보 및 메뉴 관리, 소비자 주문 접수, 주문 상태 변경, 간단한 매출 확인.
 * **배민 운영자**: 전체 시스템의 사용자 및 가게 관리, 전체 주문 현황 모니터링, 시스템 전반의 운영 지원.
 * **개발자 (Django Admin)**: 시스템의 기술적 관리, 데이터베이스 접근 및 디버깅을 위한 내부 역할.
 
 ### 3.2 시스템 아키텍처 (System Architecture)
+
+* 라우팅은 drf-nested-routers를 사용하여 /stores/{store_id}/menus, /orders/{order_id}/items 같은 중첩 경로를 제공합니다.
+* 부모 lookup 키는 {store_pk}, {order_pk} 규칙을 따릅니다.
+[*drf-nested-router*](https://github.com/alanjds/drf-nested-routers)
+
 
 #### 전체 시스템 구성도 (Docker compose 기반)
 ```
@@ -93,7 +96,7 @@ MVP는 "Minimum Viable Product"의 약자로, 제품이나 서비스를 시장�
   └─ Operator Console  → /api/v1/operator/* (운영자 전용)
 
 [Django + DRF]
-  ├─ apps/accounts, stores, menus, carts, orders, payments, reviews
+  ├─ apps/accounts, stores, menus, carts, orders, payments
   ├─ auth: JWT (bearer), permissions(Role 기반)
   └─ docs: drf-spectacular(OpenAPI3)
 
@@ -182,14 +185,15 @@ Users (role=OPERATOR) ──< OperatorActions
 | 필드 명 (Field Name) | 데이터 타입 (Django Field Type) | 제약 조건 (Constraints)                     | 설명 (Description)      |
 | ----------------- | -------------------------- | --------------------------------------- | --------------------- |
 | id                | AutoField                  | PK                                      | 사용자 고유 ID (자동 증가)     |
-| username          | CharField                  | Max Length: 150                 | 사용자 이름        |
-| email             | EmailField                 | Unique, Null Allowed: False              | 사용자 이메일 (로그인 ID)              |
+| email             | EmailField                 | Unique, Null Allowed: False              | 로그인 ID (고유)              |
 | password          | CharField                  | Max Length: 128                         | 해시된 비밀번호              |
 | phone_number      | CharField                  | Unique, Max Length: 20                  | 전화번호                  |
+| username          | CharField                  | Max Length: 150, Null Allowed: True      | 사용자 표시 이름 (닉네임, 선택) |
 | user_type         | CharField                  | Choices: ('consumer', 'owner', 'operator') | 사용자 유형 (소비자, 점주, 운영자) |
 | is_active         | BooleanField               | Default: True                           | 계정 활성화 여부             |
 | created_at        | DateTimeField              | auto_now_add=True                       | 계정 생성 일시              |
 | updated_at        | DateTimeField              | auto_now=True                           | 계정 정보 마지막 수정 일시       |
+
 
 * email을 로그인 식별자로 사용.
 * admin은 Django 슈퍼유저(superuser) 용도로만 사용
@@ -242,7 +246,7 @@ Users (role=OPERATOR) ──< OperatorActions
 | ----------------- | -------------------------- | ------------------------------------------------- | ------------------------ |
 | id                | AutoField                  | PK                                                | 주문 항목 고유 ID              |
 | order             | ForeignKey                 | FK (Order), on_delete=CASCADE                     | 속한 주문                    |
-| menu              | ForeignKey                 | FK (Menu), on_delete=SET_NULL, Null Allowed: True | 주문한 메뉴 (메뉴 삭제 시 NULL)    |
+| menu              | ForeignKey                 | FK (MenuItem), on_delete=SET_NULL, Null Allowed: True | 주문한 메뉴 (메뉴 삭제 시 NULL)    |
 | menu_name         | CharField                  | Max Length: 255                                   | 주문 시점 메뉴 이름 (데이터 일관성 유지) |
 | quantity          | IntegerField               | Min Value: 1                                      | 메뉴 수량                    |
 | price_at_order    | DecimalField               | Max Digits: 10, Decimal Places: 0                 | 주문 시점 메뉴 가격 (데이터 일관성 유지) |
@@ -263,35 +267,54 @@ Users (role=OPERATOR) ──< OperatorActions
 <hr>
 <h2>5. API 명세 (API Specification)</h2>
 
+
 ### 5.1 회원가입/로그인 (JWT 인증)
 
 * **회원가입 (Sign Up)**
 
   * URL: `/api/v1/auth/signup`
+
   * Method: `POST`
-  * 설명: 신규 사용자 계정 생성
+
+  * 설명: 신규 사용자 계정 생성 (`username`은 선택 입력, 로그인에는 사용되지 않음)
+
   * 요청 Body (JSON 예시):
 
     ```json
     {
       "email": "hong@test.com",
-      "password": "pass1234"
+      "password": "pass1234",
+      "username": "홍길동"   // 선택 필드 (생략 가능)
     }
     ```
+
   * 응답 (201 Created):
 
     ```json
     {
       "id": 1,
-      "email": "hong@test.com"
+      "email": "hong@test.com",
+      "username": "홍길동"    // 미입력 시 null 또는 빈 문자열 정책에 따라 반환
     }
     ```
+
+  * 검증/규칙
+
+    * `email`: 필수, 고유(Unique)
+    * `password`: 필수
+    * `username`: **선택**, 표시용 닉네임(고유 아님), 로그인에 사용되지 않음
+    * 서버는 `username` 미전달 시 `null` 저장(문서에 이 동작 명시)
+
   * 상태 코드: 201 (생성 성공), 400 (잘못된 입력)
+
 * **로그인 (Login)**
 
   * URL: `/api/v1/auth/login`
+
   * Method: `POST`
-  * 설명: JWT 토큰 발급 (인증)
+
+  * 설명: JWT 토큰 발급 (로그인은 `email` + `password`만 사용)
+
   * 요청 Body (JSON 예시):
 
     ```json
@@ -300,6 +323,7 @@ Users (role=OPERATOR) ──< OperatorActions
       "password": "pass1234"
     }
     ```
+
   * 응답 (200 OK):
 
     ```json
@@ -308,7 +332,25 @@ Users (role=OPERATOR) ──< OperatorActions
       "refresh": "jwt_refresh_token"
     }
     ```
+
   * 상태 코드: 200 (인증 성공), 401 (인증 실패)
+
+* **토큰 리프레시 (Refresh)**
+
+  * URL: `/api/v1/auth/refresh`
+  * Method: `POST`
+  * 설명: 만료 임박/만료된 Access 토큰을 Refresh 토큰으로 재발급
+  * 요청 Body (JSON 예시):
+
+    ```json
+    { "refresh": "jwt_refresh_token" }
+    ```
+  * 응답 (200 OK):
+
+    ```json
+    { "access": "new_access_token" }
+    ```
+  * 상태 코드: 200 (성공), 401 (Refresh 토큰 만료/무효), 400 (잘못된 형식)
 
 모든 보호된 API 요청에는 응답받은 JWT 토큰을 `Authorization: Bearer {token}` 헤더에 포함해야 합니다. 요청/응답 예시를 명확히 제공하면 API 이해도를 높일 수 있습니다.
 
@@ -362,8 +404,8 @@ Users (role=OPERATOR) ──< OperatorActions
     ```json
     {
       "items": [
-        {"cart_item_id": 1, "item_id": 101, "name": "참치김밥", "quantity": 2, "price": 3500},
-        {"cart_item_id": 2, "item_id": 202, "name": "짜장면", "quantity": 1, "price": 6000}
+        {"cart_item_id": 1, "menu_id": 101, "name": "참치김밥", "quantity": 2, "price": 3500},
+        {"cart_item_id": 2, "menu_id": 202, "name": "짜장면", "quantity": 1, "price": 6000}
       ]
     }
     ```
@@ -377,7 +419,7 @@ Users (role=OPERATOR) ──< OperatorActions
 
     ```json
     {
-      "item_id": 101,
+      "menu_id": 101,
       "quantity": 2
     }
     ```
@@ -386,7 +428,7 @@ Users (role=OPERATOR) ──< OperatorActions
     ```json
     {
       "cart_item_id": 3,
-      "item_id": 101,
+      "menu_id": 101,
       "quantity": 2
     }
     ```
@@ -408,7 +450,7 @@ Users (role=OPERATOR) ──< OperatorActions
     ```json
     {
       "cart_item_id": 3,
-      "item_id": 101,
+      "menu_id": 101,
       "quantity": 3
     }
     ```
@@ -557,6 +599,8 @@ Users (role=OPERATOR) ──< OperatorActions
 
 ### 5.5 결제 처리
 
+amount는 서버 계산값과 일치해야 함. 불일치 시 400
+
 * **결제 요청 생성**
 
   * URL: `/api/v1/payments`
@@ -599,49 +643,171 @@ Users (role=OPERATOR) ──< OperatorActions
   * 상태 코드: 200, 404
 
 
-### 5.6 리뷰 작성/조회
+### 5.6 주문 항목 (Order Items)
 
-* **리뷰 작성**
+> 경로는 **drf-nested-routers**로 제공합니다.
+> 부모 파라미터: `order_id` (뷰셋에서는 `order_pk`)
 
-  * URL: `/api/v1/reviews`
-  * Method: `POST`
-  * 설명: 특정 가게(또는 주문)에 대한 리뷰 작성
-  * 요청 Body (JSON 예시):
+#### 권한 & 전이 규칙(요약)
 
-    ```json
+* **소비자(Consumer)**: 자신의 주문에 한해 접근 가능.
+
+  * **수정/삭제 가능 상태**: `PLACED` (가게 접수 전)
+  * **읽기만 가능**: `CONFIRMED` 이상
+* **점주(Owner)**: 본인 가게의 주문에 대해 **읽기 가능**, 항목 수정은 원칙적으로 불가(업무정책에 따라 허용 시 `CONFIRMED` 전까지).
+* **운영자(Operator)**: 조회 가능(필요 시 정책에 따라 제한).
+
+> 정책을 문서에 명시: “OrderItem 생성/수정/삭제는 **기본적으로 PLACED 상태에서만 허용**. 그 외에는 400/409로 거부.”
+
+---
+
+#### 엔드포인트
+
+#### 5.6.1 주문 항목 목록 조회
+
+* **GET** `/api/v1/orders/{order_id}/items`
+* 설명: 지정 주문의 항목 리스트 반환
+* 인증: 필요(JWT)
+* 응답 (200 OK)
+
+```json
+{
+  "items": [
     {
-      "store_id": 1,
-      "rating": 5,
-      "comment": "정말 맛있었어요!"
-    }
-    ```
-  * 응답 (201 Created):
-
-    ```json
+      "id": 1,
+      "menu_id": 101,
+      "menu_name": "엽기떡볶이",
+      "quantity": 1,
+      "price_at_order": 15000,
+      "options_selected": { "spicy_level": "1단계", "add_cheese": true }
+    },
     {
-      "review_id": 10,
-      "store_id": 1,
-      "rating": 5,
-      "comment": "정말 맛있었어요!"
+      "id": 2,
+      "menu_id": 102,
+      "menu_name": "주먹김밥",
+      "quantity": 2,
+      "price_at_order": 5000,
+      "options_selected": {}
     }
-    ```
-  * 상태 코드: 201, 400 (잘못된 입력)
-* **리뷰 조회**
+  ]
+}
+```
 
-  * URL: `/api/v1/stores/{store_id}/reviews`
-  * Method: `GET`
-  * 설명: 특정 가게의 모든 리뷰 목록 조회
-  * 응답 예시 (200 OK):
+---
 
-    ```json
-    {
-      "reviews": [
-        {"review_id": 10, "rating": 5, "comment": "맛있어요!"},
-        {"review_id": 11, "rating": 4, "comment": "양이 아쉬워요."}
-      ]
-    }
-    ```
-  * 상태 코드: 200
+### 5.6.2 주문 항목 생성
+
+* **POST** `/api/v1/orders/{order_id}/items`
+* 설명: 주문에 항목을 추가(※ 기본 정책상 `PLACED`에서만 허용)
+* 요청 본문
+
+```json
+{
+  "menu_id": 101,
+  "quantity": 1,
+  "options_selected": { "spicy_level": "1단계", "add_cheese": true }
+}
+```
+
+* 응답 (201 Created)
+
+```json
+{
+  "id": 3,
+  "menu_id": 101,
+  "menu_name": "엽기떡볶이",
+  "quantity": 1,
+  "price_at_order": 15000,
+  "options_selected": { "spicy_level": "1단계", "add_cheese": true }
+}
+```
+
+* 에러
+
+  * 400: 유효성 오류(수량<1, 메뉴 미존재/품절, 옵션 스키마 불일치 등)
+  * 409: 상태 충돌(주문 상태가 `PLACED`가 아님)
+
+> 생성 시 서버는 `menu_name`, `price_at_order`를 **현재 메뉴 스냅샷으로 자동 채움**.
+> 이 값은 이후 변경 불가(이력 보존).
+
+---
+
+#### 5.6.3 주문 항목 상세 조회
+
+* **GET** `/api/v1/orders/{order_id}/items/{item_id}`
+* 설명: 특정 주문 항목 상세
+* 응답 (200 OK)
+
+```json
+{
+  "id": 3,
+  "menu_id": 101,
+  "menu_name": "엽기떡볶이",
+  "quantity": 1,
+  "price_at_order": 15000,
+  "options_selected": { "spicy_level": "1단계", "add_cheese": true }
+}
+```
+
+* 404: 항목 없음 또는 권한 없음
+
+---
+
+#### 5.6.4 주문 항목 수정
+
+* **PUT/PATCH** `/api/v1/orders/{order_id}/items/{item_id}`
+* 설명: 수량/옵션 수정(기본 정책상 `PLACED`에서만 허용)
+* 요청 본문(예: PATCH)
+
+```json
+{ "quantity": 2 }
+```
+
+* 응답 (200 OK)
+
+```json
+{
+  "id": 3,
+  "menu_id": 101,
+  "menu_name": "엽기떡볶이",
+  "quantity": 2,
+  "price_at_order": 15000,
+  "options_selected": { "spicy_level": "1단계", "add_cheese": true }
+}
+```
+
+* 에러
+
+  * 400: 유효성 오류
+  * 409: 상태 충돌(주문 상태가 `PLACED`가 아님)
+
+> `menu_name`, `price_at_order`는 **불변**. 메뉴 교체는 **삭제 후 재생성**으로 처리 권장.
+
+---
+
+#### 5.6.5 주문 항목 삭제
+
+* **DELETE** `/api/v1/orders/{order_id}/items/{item_id}`
+* 설명: 주문 항목 제거(기본 정책상 `PLACED`에서만 허용)
+* 응답: 204 No Content
+* 에러: 409(상태 충돌), 404(항목 없음)
+
+---
+
+#### 공통 비즈니스 규칙
+
+* **주문/가게 일치**: `item_id`는 **해당 `order.store_id`에 속한 메뉴**여야 함(교차 담기 금지).
+* **수량**: `quantity >= 1`
+* **옵션 스키마**: `options_selected`는 메뉴의 `OptionGroup/Option` 규칙을 만족해야 함(서버 검증).
+* **금액 산정**: `price_at_order * quantity`를 기준으로 주문 합계(`orders.total_price`)를 서버가 재계산/동기화.
+* **상태 제약**: `PLACED` 외 상태에서 **생성/수정/삭제 불가**(409). 읽기는 가능.
+* **권한**:
+
+  * 소비자: 본인 주문만
+  * 점주: 본인 가게 주문 **조회 허용**, 수정은 정책에 따라 금지(기본은 금지)
+  * 운영자: 조회(정책에 따라)
+
+---
 
 ### 5.7 공통 응답 및 에러 처리
 
@@ -785,12 +951,10 @@ API 요청 형식은 `application/json`으로 제한하며, 성공/실패 여부
 
 ## 8. OpenAPI 3.0 명세서
 * 주요 엔드포인트 그룹:
-
-  * `/auth/*` (회원가입/로그인/리프레시) — **로그인은 email + password 사용**
+  * `/auth/signup` | `/auth/login` | `/auth/refresh` — **로그인은 email + password 사용**
   * `/stores`, `/stores/{id}`, `/stores/{id}/menus` (공용 조회)
   * `/cart`, `/cart/items*` (장바구니 CRUD)
-  * `/orders`, `/orders/{id}`, `/orders/{id}/cancel` (주문)
+  * `/orders`, `/orders/{id}`, `/orders/{id}/cancel`, `/orders/{id}/items*` (주문 + 주문항목)
   * `/payments*` (결제 모의)
   * `/owner/stores` (점주 등록 요청)
   * `/operator/stores/{id}/approve | /operator/stores/{id}/suspend` (운영자 승인/중지)
-
