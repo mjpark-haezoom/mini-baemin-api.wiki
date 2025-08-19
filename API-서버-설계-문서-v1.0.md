@@ -117,8 +117,8 @@ MVP는 "Minimum Viable Product"의 약자로, 제품이나 서비스를 시장�
 <h2>4. 데이터베이스 설계 (Database Design) </h2>
 
 ### 4.1 ERD (Entity-Relationship Diagram)
-<img width="1690" height="1222" alt="image" src="https://github.com/user-attachments/assets/2feae88d-ec58-4781-897d-d80efa635a3b" />
-[dbdiagram](https://dbdiagram.io/d)
+<img width="1264" height="564" alt="image" src="https://github.com/user-attachments/assets/c3eccecb-6bd6-4eb4-a2bc-f81e2bd9eba7" />
+
 * **주요 엔티티**
 
   * **User**: 시스템 사용자 계정(소비자/점주/운영자)
