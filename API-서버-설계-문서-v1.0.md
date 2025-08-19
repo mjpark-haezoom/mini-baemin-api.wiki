@@ -87,6 +87,45 @@ MVP는 "Minimum Viable Product"의 약자로, 제품이나 서비스를 시장�
 * 부모 lookup 키는 {store_pk}, {order_pk} 규칙을 따릅니다.
 [*drf-nested-router*](https://github.com/alanjds/drf-nested-routers)
 
+### 3.3 아키텍처 다이어그램 (Mermaid)
+
+아래 다이어그램은 **클라이언트 → Nginx → Gunicorn → Django/DRF → PostgreSQL** 흐름과 API 도메인(consumer/owner/operator) 라우팅을 한 장에 보여줍니다.
+
+```mermaid
+flowchart LR
+    subgraph Clients
+      C1[Consumer Web/App]
+      C2[Owner Console]
+      C3[Operator Console]
+    end
+
+    C1 --> N[Nginx (Reverse Proxy)]
+    C2 --> N
+    C3 --> N
+
+    N --> G[Gunicorn (WSGI)]
+    G --> D[Django + DRF\napps: accounts, stores, menus, carts, orders, payments]
+    D <---> P[(PostgreSQL)]
+
+    subgraph Runtime (Docker Compose)
+      N
+      G
+      D
+      P
+    end
+
+    %% Route hints (logical paths)
+    C1 -.->|/api/v1/*| D
+    C2 -.->|/api/v1/owner/*| D
+    C3 -.->|/api/v1/operator/*| D
+```
+
+**비고**
+
+* 운영 범위: 라이더/배차 모델은 MVP 범위 밖(상태 전이는 점주/운영자 액션으로 처리).
+* 정적/미디어 파일 서빙은 Nginx에서 `/static/`, `/media/` 로 분리 구성(로컬).
+
+[*Mermain State Diagram*] (https://mermaid.js.org/syntax/stateDiagram.html)
 
 #### 전체 시스템 구성도 (Docker compose 기반)
 ```
@@ -150,8 +189,6 @@ MVP는 "Minimum Viable Product"의 약자로, 제품이나 서비스를 시장�
   * **User 1\:N Order**, **Store 1\:N Order**, **Order 1\:N OrderItem**, **OrderItem 1\:N OrderItemOption**
   * **Order 1\:N Payment**
   * **User(OPERATOR) 1\:N OperatorAction**
-
----
 
 #### 하이레벨 ERD (ASCII)
 
@@ -881,56 +918,72 @@ API 요청 형식은 `application/json`으로 제한하며, 성공/실패 여부
 
 ## **6. 상태 다이어그램**
 
-### **6.1 주문(Order) 상태**
+### 6.1 주문(Order) 상태 (Mermaid)
 
+```mermaid
+stateDiagram-v2
+    [*] --> PLACED
+    PLACED --> CONFIRMED: owner accepts
+    CONFIRMED --> COOKING
+    COOKING --> READY
+    READY --> OUT_FOR_DELIVERY
+    OUT_FOR_DELIVERY --> DELIVERED
+
+    PLACED --> CANCELLED: user/owner
+    CONFIRMED --> CANCELLED: policy-allowed
+    COOKING --> CANCELLED: policy-allowed
+    READY --> CANCELLED: operator-only (optional)
+    OUT_FOR_DELIVERY --> CANCELLED: operator-only (optional)
+
+    DELIVERED --> [*]
+    CANCELLED --> [*]
 ```
-[*] → PLACED → CONFIRMED → COOKING → READY → OUT_FOR_DELIVERY → DELIVERED → [*]
-                ↘ CANCELLED
-```
+![alt text](image.png)
 
-**전이 규칙 (Transition Rules):**
+* **전이 불가 시** API는 `409 Conflict`로 응답합니다.
+* **정합성 규칙**: 전이는 항상 트랜잭션 내에서 **금액 재계산/결제처리/상태저장**을 원자적으로 수행합니다.
 
-* `PLACED → CONFIRMED`: 점주가 주문을 접수
-* `CONFIRMED → COOKING → READY`: 조리 진행
-* `READY → OUT_FOR_DELIVERY → DELIVERED`: 라이더 배정 및 배달 완료
-* `CANCELLED`:
+### 6.2 결제(Payment) 상태 (Mermaid)
 
-  * `PLACED`, `CONFIRMED`, `COOKING`, `READY`, `OUT_FOR_DELIVERY` 상태에서 취소 가능
-  * 단, `DELIVERED` 이후에는 취소 불가
-
----
-
-### **6.2 결제(Payment) 상태**
-
-```
-[*] → INITIATED → AUTHORIZED → CAPTURED → [*]
-                ↘ FAILED
-```
-
-**전이 규칙:**
-
-* `INITIATED`: 사용자가 결제 요청을 보낸 상태
-* `AUTHORIZED`: 결제 수단 인증 성공 (카드 승인, 계좌 확인 등)
-* `CAPTURED`: 결제 금액이 실제로 청구 완료된 상태
-* `FAILED`: 결제 인증 실패 (잔액 부족, 한도 초과 등)
-
----
-
-### **6.3 가게(Store) 승인**
-
-```
-[*] → DRAFT → PENDING_APPROVAL → APPROVED → [*]
-                             ↘ SUSPENDED
-                             ↘ CLOSED
+```mermaid
+stateDiagram-v2
+    [*] --> INITIATED
+    INITIATED --> AUTHORIZED: mock auth ok
+    AUTHORIZED --> CAPTURED: on ORDER.CONFIRMED
+    INITIATED --> FAILED: auth fail
+    AUTHORIZED --> FAILED: capture fail
+    CAPTURED --> [*]
 ```
 
-**전이 규칙:**
+![alt text](image-1.png)
 
-* `DRAFT`: 점주가 가게 정보를 작성했으나 미제출 상태
-* `PENDING_APPROVAL`: 운영자 검토 대기 상태
-* `APPROVED`: 운영자 승인 완료, 정상 운영 가능
-* `SUSPENDED`: 운영자가 일시적으로 영업 중단 (위반 사항 등)
-* `CLOSED`: 점주가 영구적으로 폐점 신청
+* **자동 캡처 규칙**: 주문이 `CONFIRMED`로 전이되면 해당 주문의 **최신 총액을 기준**으로 결제가 `CAPTURED`(모의) 됩니다.
+* **취소 처리**:
+
+  * `AUTHORIZED` 상태 취소 → **void**
+  * `CAPTURED` 상태 취소 → **refund** (부분/전액 정책은 추후 확장)
+
+### 6.3 가게(Store) 승인 (Mermaid)
+
+```mermaid
+stateDiagram-v2
+    [*] --> DRAFT
+    DRAFT --> PENDING_APPROVAL
+    PENDING_APPROVAL --> APPROVED
+    PENDING_APPROVAL --> SUSPENDED
+    APPROVED --> SUSPENDED
+    APPROVED --> CLOSED
+    SUSPENDED --> APPROVED
+    CLOSED --> [*]
+```
+
+![alt text](image-2.png)
+
+* **노출/주문 가능 정책(요약)**
+
+  * `APPROVED`: 노출 O / 주문 O
+  * `SUSPENDED`: 노출 O / 주문 X
+  * `CLOSED`: 노출 X / 주문 X
 
 <h2>7. 개발/운영 툴</h2>
 <ul>
